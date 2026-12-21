@@ -1,13 +1,9 @@
-from pathlib import Path
-import pandas as pd
+from utils import DataError, TelcoDataLoader
 
-DATA_PATH = (
-    Path(__file__).resolve().parent.parent
-    / "data"
-    / "Telco-Customer-Churn.csv"
-)
-
-df = pd.read_csv(DATA_PATH)
+try:
+    df = TelcoDataLoader().read_raw()
+except DataError as exc:
+    raise SystemExit(f"数据加载失败：{exc}")
 
 print("数据集形状：", df.shape)
 print("数据前五行：", df.head())

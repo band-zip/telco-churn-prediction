@@ -1,4 +1,3 @@
-from pathlib import Path
 import pandas as pd
 
 from sklearn.compose import ColumnTransformer
@@ -6,36 +5,26 @@ from sklearn.preprocessing import OneHotEncoder
 from sklearn.pipeline import Pipeline
 from sklearn.model_selection import train_test_split
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import (
-    accuracy_score,
-    precision_score,
-    recall_score,
-    f1_score,
-    roc_auc_score,
-)
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
-DATA_PATH = ROOT_DIR / "data" / "Telco-Customer-Churn.csv"
+from utils import DataError, ModelEvaluator, TelcoDataLoader
 
-df = pd.read_csv(DATA_PATH)
+# 1. 加载并清洗数据
+try:
+    df = TelcoDataLoader().load()
+except DataError as exc:
+    raise SystemExit(f"数据加载失败：{exc}")
 
-df["TotalCharges"] = pd.to_numeric(
-    df["TotalCharges"].astype(str).str.strip(),
-    errors="coerce",
-).fillna(0)
+# 2. 构造特征 X 和目标 y
+X, y = TelcoDataLoader.split_xy(df)
 
-X = df.drop(columns=["customerID", "Churn"])
-y = df["Churn"].map({"No": 0, "Yes": 1})
+# 3. 自动区分数值特征和类别特征
+numeric_features = X.select_dtypes(include="number").columns.tolist()
+categorical_features = X.select_dtypes(exclude="number").columns.tolist()
 
-numeric_features = X.select_dtypes(include=["number"]).columns.tolist()
-categorical_features = X.select_dtypes(
-    exclude=["number"]
-).columns.tolist()
-
+# 4. 划分训练集 / 验证集 / 测试集
 X_train_full, X_test, y_train_full, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y
 )
-
 X_train, X_val, y_train, y_val = train_test_split(
     X_train_full,
     y_train_full,
@@ -51,6 +40,7 @@ preprocessor = ColumnTransformer(
     ]
 )
 
+# 5. 在验证集上比较三组参数
 configs = [
     {"name": "A_depth10", "max_depth": 10, "min_samples_leaf": 2},
     {"name": "B_depth20", "max_depth": 20, "min_samples_leaf": 2},
@@ -58,68 +48,69 @@ configs = [
 ]
 
 results = []
-
 for config in configs:
-    model = Pipeline(steps=[
-        ("preprocessor", preprocessor),
-        ("classifier", RandomForestClassifier(
-            n_estimators=300,
-            max_depth=config["max_depth"],
-            min_samples_leaf=config["min_samples_leaf"],
-            class_weight="balanced",
-            random_state=42,
-            n_jobs=-1,
-        )),
-    ])
-
+    model = Pipeline(
+        steps=[
+            ("preprocessor", preprocessor),
+            (
+                "classifier",
+                RandomForestClassifier(
+                    n_estimators=300,
+                    max_depth=config["max_depth"],
+                    min_samples_leaf=config["min_samples_leaf"],
+                    class_weight="balanced",
+                    random_state=42,
+                    n_jobs=-1,
+                ),
+            ),
+        ]
+    )
     model.fit(X_train, y_train)
-
     val_prob = model.predict_proba(X_val)[:, 1]
-    val_pred = (val_prob >= 0.5).astype(int)
+    val_metrics = ModelEvaluator(y_val, val_prob).metrics()
+    results.append(
+        {
+            "model": config["name"],
+            "val_accuracy": val_metrics["accuracy"],
+            "val_precision": val_metrics["precision"],
+            "val_recall": val_metrics["recall"],
+            "val_f1": val_metrics["f1"],
+            "val_roc_auc": val_metrics["roc_auc"],
+        }
+    )
 
-    results.append({
-        "model": config["name"],
-        "val_accuracy": accuracy_score(y_val, val_pred),
-        "val_precision": precision_score(
-            y_val, val_pred, zero_division=0
-        ),
-        "val_recall": recall_score(
-            y_val, val_pred, zero_division=0
-        ),
-        "val_f1": f1_score(y_val, val_pred, zero_division=0),
-        "val_roc_auc": roc_auc_score(y_val, val_prob),
-    })
-
-results_df = pd.DataFrame(results).sort_values(
-    "val_roc_auc", ascending=False
-)
-
+results_df = pd.DataFrame(results).sort_values("val_roc_auc", ascending=False)
 print("\n===== 验证集参数比较 =====")
 print(results_df.to_string(index=False))
 
-# 根据验证集 ROC-AUC 选择的参数
-best_model = Pipeline(steps=[
-    ("preprocessor", preprocessor),
-    ("classifier", RandomForestClassifier(
-        n_estimators=300,
-        max_depth=10,
-        min_samples_leaf=2,
-        class_weight="balanced",
-        random_state=42,
-        n_jobs=-1,
-    )),
-])
-
-# 使用完整训练集重新训练
+# 6. 用验证集选出的参数在完整训练集上重训，测试集只做最终评估
+best_model = Pipeline(
+    steps=[
+        ("preprocessor", preprocessor),
+        (
+            "classifier",
+            RandomForestClassifier(
+                n_estimators=300,
+                max_depth=10,
+                min_samples_leaf=2,
+                class_weight="balanced",
+                random_state=42,
+                n_jobs=-1,
+            ),
+        ),
+    ]
+)
 best_model.fit(X_train_full, y_train_full)
 
-# 测试集只做最终评估
 test_prob = best_model.predict_proba(X_test)[:, 1]
-test_pred = (test_prob >= 0.5).astype(int)
+metrics = ModelEvaluator(y_test, test_prob).metrics()
 
 print("\n===== 最终测试集评估：A_depth10 =====")
-print(f"Accuracy : {accuracy_score(y_test, test_pred):.4f}")
-print(f"Precision: {precision_score(y_test, test_pred, zero_division=0):.4f}")
-print(f"Recall   : {recall_score(y_test, test_pred, zero_division=0):.4f}")
-print(f"F1-score : {f1_score(y_test, test_pred, zero_division=0):.4f}")
-print(f"ROC-AUC  : {roc_auc_score(y_test, test_prob):.4f}")
+print(f"Accuracy : {metrics['accuracy']:.4f}")
+print(f"Precision: {metrics['precision']:.4f}")
+print(f"Recall   : {metrics['recall']:.4f}")
+print(f"F1-score : {metrics['f1']:.4f}")
+print(f"ROC-AUC  : {metrics['roc_auc']:.4f}")
+
+ModelEvaluator.save_metrics({"tuned_random_forest": metrics})
+print("\n优化随机森林指标已写入 reports/metrics.json")

@@ -1,19 +1,12 @@
-from pathlib import Path
-import pandas as pd
+from utils import DataError, TelcoDataLoader
 
-DATA_PATH = (
-    Path(__file__).resolve().parent.parent
-    / "data"
-    / "Telco-Customer-Churn.csv"
-)
+try:
+    loader = TelcoDataLoader()
+    df = loader.convert_charges(loader.read_raw())
+except DataError as exc:
+    raise SystemExit(f"数据加载失败：{exc}")
 
-df = pd.read_csv(DATA_PATH)
-
-# 1. 将累计费用转换成数值
-df["TotalCharges"] = pd.to_numeric(
-    df["TotalCharges"].astype(str).str.strip(),
-    errors="coerce",
-)
+# 1. 将累计费用转换成数值（由 TelcoDataLoader.convert_charges 完成）
 
 # 2. 查看转换产生的缺失值
 print("转换后的缺失值数量：", df["TotalCharges"].isna().sum())

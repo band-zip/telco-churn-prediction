@@ -60,7 +60,7 @@
 
 本项目通过可视化分析客户流失分布、合同类型、入网时长、月费用、网络服务类型及技术支持状态，探索与客户流失相关的特征。
 
-所有图表由 `src/plot_eda.py` 自动生成，保存于 `reports/figures/`。
+EDA 图表由 `src/plot_eda.py` 自动生成；模型对比图、分析图与报告用图分别由 `src/plot_model_results.py`、`src/analyze_data.py`、`src/plot_project_diagrams.py` 生成，统一保存于 `reports/figures/`。
 
 ### 4.1 客户流失分布
 
@@ -112,7 +112,7 @@
 
 ![不同模型的测试集性能对比](reports/figures/07_model_comparison.png)
 
-在默认分类阈值 0.5 下，三个模型在测试集上的表现如下：
+在默认分类阈值 0.5 下，三个模型在测试集上的表现如下（指标由训练脚本写入 `reports/metrics.json`，图 07 由该文件自动生成）：
 
 | 评估指标 | 逻辑回归 | 原始随机森林 | 优化随机森林 |
 |---|---:|---:|---:|
@@ -120,7 +120,7 @@
 | Precision | 0.6572 | 0.5366 | 0.5229 |
 | Recall | 0.5588 | 0.7059 | 0.7647 |
 | F1-score | 0.6040 | 0.6097 | 0.6211 |
-| ROC-AUC | 0.7268 | 0.8343 | 0.8388 |
+| ROC-AUC | 0.8421 | 0.8343 | 0.8388 |
 
 逻辑回归具有较高的准确率和精确率，但对实际流失客户的识别能力相对较弱。
 
@@ -219,7 +219,7 @@ telco-churn-prediction/
 ├── data/
 │   └── Telco-Customer-Churn.csv
 ├── reports/
-│   └── figures/                  # 9 张分析图
+│   ├── figures/                  # 15 张图（01–15）
 │       ├── 01_churn_distribution.png
 │       ├── 02_churn_by_contract.png
 │       ├── 03_churn_by_tenure.png
@@ -228,7 +228,15 @@ telco-churn-prediction/
 │       ├── 06_churn_by_tech_support.png
 │       ├── 07_model_comparison.png
 │       ├── 08_feature_importance.png
-│       └── 09_permutation_importance.png
+│       ├── 09_permutation_importance.png
+│       ├── 10_churn_distribution_detail.png
+│       ├── 11_tenure_by_churn.png
+│       ├── 12_contract_churn_rate_detail.png
+│       ├── 13_system_architecture.png
+│       ├── 14_training_pipeline.png
+│       └── 15_run_output.png
+│   ├── metrics.json              # 训练脚本写入的评估指标
+│   └── run_log.txt               # 完整运行日志
 ├── src/
 │   ├── check_data.py
 │   ├── inspect_data.py
@@ -238,10 +246,20 @@ telco-churn-prediction/
 │   ├── train_baseline.py
 │   ├── train_random_forest.py
 │   ├── tune_random_forest.py
-│   └── plot_model_results.py
+│   ├── plot_model_results.py
+│   ├── plot_project_diagrams.py
+│   └── utils.py                  # 公共类：数据加载 / 模型评估
 ├── requirements.txt
 └── README.md
 ```
+
+### 8.1 报告配套图示
+
+![系统总体功能框图](reports/figures/13_system_architecture.png)
+
+![模型训练流程图](reports/figures/14_training_pipeline.png)
+
+![项目运行图](reports/figures/15_run_output.png)
 
 ## 9. 环境配置与运行
 
@@ -286,6 +304,9 @@ python src/tune_random_forest.py
 
 # 5. 生成模型对比与特征重要性图
 python src/plot_model_results.py
+
+# 6. 生成系统框图、训练流程图与运行图
+python src/plot_project_diagrams.py
 ```
 
 运行前请确认数据文件位于 `data/Telco-Customer-Churn.csv`。

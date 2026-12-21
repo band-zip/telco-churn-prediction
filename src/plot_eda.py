@@ -1,15 +1,9 @@
-from pathlib import Path
-
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-# =========================
-# 路径配置
-# =========================
-ROOT_DIR = Path(__file__).resolve().parent.parent
-DATA_PATH = ROOT_DIR / "data" / "Telco-Customer-Churn.csv"
-FIGURE_DIR = ROOT_DIR / "reports" / "figures"
+from utils import DataError, FIGURE_DIR, ROOT_DIR, TelcoDataLoader
+
 FIGURE_DIR.mkdir(parents=True, exist_ok=True)
 
 # =========================
@@ -32,12 +26,10 @@ plt.rcParams["savefig.dpi"] = 200
 # =========================
 # 读取和清洗数据
 # =========================
-df = pd.read_csv(DATA_PATH)
-
-df["TotalCharges"] = pd.to_numeric(
-    df["TotalCharges"].astype(str).str.strip(),
-    errors="coerce",
-).fillna(0)
+try:
+    df = TelcoDataLoader().load()
+except DataError as exc:
+    raise SystemExit(f"数据加载失败：{exc}")
 
 df["ChurnLabel"] = df["Churn"].map({
     "No": "未流失",

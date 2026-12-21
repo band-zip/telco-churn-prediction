@@ -1,20 +1,11 @@
-
-from pathlib import Path
 import pandas as pd
 
-DATA_PATH = (
-    Path(__file__).resolve().parent.parent
-    / "data"
-    / "Telco-Customer-Churn.csv"
-)
+from utils import DataError, TelcoDataLoader
 
-df = pd.read_csv(DATA_PATH)
-
-# 修复累计费用
-df["TotalCharges"] = pd.to_numeric(
-    df["TotalCharges"].astype(str).str.strip(),
-    errors="coerce",
-).fillna(0)
+try:
+    df = TelcoDataLoader().load()
+except DataError as exc:
+    raise SystemExit(f"数据加载失败：{exc}")
 
 # 1. 按入网时长分组，计算每组流失率
 df["TenureGroup"] = pd.cut(
