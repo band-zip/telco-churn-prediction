@@ -2,3 +2,4 @@
 .idea/
 __pycache__/
 *.pyc
+src/plot_project_diagrams.py
